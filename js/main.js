@@ -466,6 +466,8 @@ const I18N_EXTRA = {
     'account.guestText': 'Введите логин и телефон, использованные при заказе — покажем статусы ваших заказов.',
     'account.logout': 'Выйти', 'account.myOrders': 'Мои заказы',
     'account.profile': 'Профиль', 'account.phone': 'Телефон', 'account.name': 'Логин',
+    'account.tableCaption': 'Сводка заказов', 'account.colNum': '№ заказа', 'account.colDate': 'Дата',
+    'account.colProduct': 'Товар', 'account.colDelivery': 'Доставка', 'account.colPrice': 'Сумма', 'account.colStatus': 'Статус',
     'account.ordersEmptyTitle': 'Заказов пока нет',
     'account.ordersEmptyText': 'Оставьте заявку в каталоге — заказ появится здесь со статусом отслеживания.',
     'account.namePlaceholder': 'Введите логин', 'account.phonePlaceholder': '+7 (900) 000-00-00',
@@ -564,6 +566,8 @@ const I18N_EXTRA = {
     'account.guestText': 'Enter the login and phone number used for the order — we will show your order status.',
     'account.logout': 'Sign out', 'account.myOrders': 'My orders',
     'account.profile': 'Profile', 'account.phone': 'Phone', 'account.name': 'Login',
+    'account.tableCaption': 'Order summary', 'account.colNum': 'Order no.', 'account.colDate': 'Date',
+    'account.colProduct': 'Product', 'account.colDelivery': 'Delivery', 'account.colPrice': 'Total', 'account.colStatus': 'Status',
     'account.ordersEmptyTitle': 'No orders yet',
     'account.ordersEmptyText': 'Leave a request in the catalog — the order will appear here with tracking status.',
     'account.namePlaceholder': 'Enter your login', 'account.phonePlaceholder': '+7 (900) 000-00-00',
@@ -1193,6 +1197,34 @@ function renderAccount() {
         (isEn() ? '(demo statuses update over time)' : '(демо: статусы обновляются со временем)') + '</span>' : '') + '</p>' +
         '</article>'
       );
+    }).join('');
+  }
+  const tableWrap = document.getElementById('orders-table-wrap');
+  const tableBody = document.getElementById('orders-table-body');
+  if (tableWrap && tableBody) {
+    tableWrap.hidden = orders.length === 0;
+    const en = isEn();
+    const deliveryNames = en
+      ? { courier: 'Courier (Moscow)', pickup: 'Pickup', cdek: 'CDEK (Russia)' }
+      : { courier: 'Курьером по Москве', pickup: 'Самовывоз', cdek: 'СДЭК по России' };
+    const labels = en
+      ? ['Order no.', 'Date', 'Product', 'Delivery', 'Total', 'Status']
+      : ['№ заказа', 'Дата', 'Товар', 'Доставка', 'Сумма', 'Статус'];
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    tableBody.innerHTML = orders.map((order) => {
+      const product = getProduct(order.productId);
+      const stage = orderStage(order);
+      const price = product ? product.price.toLocaleString(en ? 'en-GB' : 'ru-RU') + ' ₽' : '—';
+      const cells = [
+        '<th scope="row" data-label="' + labels[0] + '">' + esc(order.num) + '</th>',
+        '<td data-label="' + labels[1] + '">' + new Date(order.created).toLocaleDateString(en ? 'en-GB' : 'ru-RU') + '</td>',
+        '<td data-label="' + labels[2] + '">' + esc(product ? productName(product) : order.productName) + '</td>',
+        '<td data-label="' + labels[3] + '">' + esc(deliveryNames[order.delivery] || order.delivery || '—') + '</td>',
+        '<td class="orders-table__num" data-label="' + labels[4] + '">' + price + '</td>',
+        '<td data-label="' + labels[5] + '"><span class="orders-table__status' + (stage === 3 ? ' orders-table__status--done' : '') + '">' +
+          ORDER_STAGES[LANG.value][stage] + '</span></td>'
+      ];
+      return '<tr>' + cells.join('') + '</tr>';
     }).join('');
   }
   if (ordersEmpty) ordersEmpty.classList.toggle('orders-empty--visible', orders.length === 0);
