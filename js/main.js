@@ -630,6 +630,7 @@ Object.assign(I18N.en, {
 // ---- Корзина, калькулятор и промокоды ----
 Object.assign(I18N.ru, {
   'product.cart': 'В корзину',
+  'cart.title': 'Корзина',
   'cart.added': 'Добавлено в корзину',
   'cart.toAccount': 'В кабинет',
   'calc.title': 'Калькулятор заказа',
@@ -638,6 +639,9 @@ Object.assign(I18N.ru, {
   'calc.promoLabel': 'Промокод',
   'calc.promoPlaceholder': 'Промокод',
   'calc.promoApply': 'Применить',
+  'calc.checkout': 'Оформить заявку',
+  'calc.moreItems': 'и ещё {count}',
+  'dialog.cartSummary': 'Позиций: {count} · Итого: {sum}',
   'calc.promoEmpty': 'Введите промокод.',
   'calc.promoUnknown': 'Такого промокода нет.',
   'calc.promoMin': 'Промокод {code} действует для заказа от {sum}.',
@@ -652,6 +656,7 @@ Object.assign(I18N.ru, {
 });
 Object.assign(I18N.en, {
   'product.cart': 'Add to cart',
+  'cart.title': 'Cart',
   'cart.added': 'Added to cart',
   'cart.toAccount': 'Open account',
   'calc.title': 'Order calculator',
@@ -660,6 +665,9 @@ Object.assign(I18N.en, {
   'calc.promoLabel': 'Promo code',
   'calc.promoPlaceholder': 'Promo code',
   'calc.promoApply': 'Apply',
+  'calc.checkout': 'Place an order',
+  'calc.moreItems': 'and {count} more',
+  'dialog.cartSummary': 'Items: {count} · Total: {sum}',
   'calc.promoEmpty': 'Enter a promo code.',
   'calc.promoUnknown': 'No such promo code.',
   'calc.promoMin': 'Promo code {code} works for orders from {sum}.',
@@ -737,6 +745,9 @@ function applyI18n() {
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((element) => {
     element.placeholder = t(element.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach((element) => {
+    element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel));
   });
   // Навигация по href
   const navKeys = { 'index.html': 'nav.home', 'catalog.html': 'nav.catalog', 'reviews.html': 'nav.reviews',
@@ -957,6 +968,21 @@ function applyCatalogView() {
   const priceFn = PRICE_FILTERS[priceInput ? priceInput.value : 'any'];
   const query = catalogState.search.trim().toLowerCase();
 
+  // Значения характеристик подключаем только если по названию, бренду и
+  // категории ничего не нашлось: иначе запрос «amd» находил память Kingston и
+  // ADATA из-за профиля AMD EXPO, а «AM5» продолжает находить сокет.
+  const searchHaystack = (product, withSpecs) => [
+    product.name,
+    product.nameEn,
+    product.brand,
+    CATEGORIES[product.category].ru,
+    CATEGORIES[product.category].en,
+    Object.keys(product.specs).join(' '),
+    withSpecs ? Object.values(product.specs).join(' ') : ''
+  ].join(' ').toLowerCase();
+  const searchWithSpecs = Boolean(query) &&
+    !PRODUCTS.some((product) => searchHaystack(product, false).includes(query));
+
   let visible = 0;
   cards.forEach((card) => {
     const product = prices[Number(card.dataset.productId)];
@@ -964,9 +990,7 @@ function applyCatalogView() {
     const priceOk = priceFn(Number(card.dataset.price));
     let searchOk = true;
     if (query && product) {
-      const haystack = (product.name + ' ' + product.nameEn + ' ' + product.brand + ' ' +
-        Object.entries(product.specs).map((e) => e[0] + ' ' + e[1]).join(' ')).toLowerCase();
-      searchOk = haystack.includes(query);
+      searchOk = searchHaystack(product, searchWithSpecs).includes(query);
     }
     const visibleNow = categoryOk && priceOk && searchOk;
     card.classList.toggle('product-card--hidden', !visibleNow);
@@ -1147,13 +1171,41 @@ function fillOrderSelect() {
 }
 fillOrderSelect();
 
-function openOrderDialog(productId) {
-  if (!orderDialog) return;
-  if (productId && orderProductInput) {
-    orderProductInput.value = String(productId);
-  } else if (orderProductInput) {
-    orderProductInput.selectedIndex = 0;
+let orderMode = 'product';
+
+// Переключает диалог между заказом одного товара и заявкой по всей корзине
+function setOrderMode(mode) {
+  const productField = document.getElementById('order-product-field');
+  const summary = document.getElementById('order-cart-summary');
+  const cartMode = mode === 'cart';
+  if (productField) productField.style.display = cartMode ? 'none' : '';
+  if (summary) {
+    summary.hidden = !cartMode;
+    if (cartMode) {
+      const cart = cartTotals();
+      summary.textContent = tf('dialog.cartSummary', {
+        count: cart.entries.length,
+        sum: formatPrice(cart.total)
+      });
+    }
   }
+}
+
+function openOrderDialog(productId, mode) {
+  if (!orderDialog) return;
+  orderMode = mode === 'cart' ? 'cart' : 'product';
+  setOrderMode(orderMode);
+  if (orderMode === 'product') {
+    if (productId && orderProductInput) {
+      orderProductInput.value = String(productId);
+    } else if (orderProductInput) {
+      orderProductInput.selectedIndex = 0;
+    }
+  }
+  const successMessage = orderDialog.querySelector('.form-message--success');
+  const errorMessage = orderDialog.querySelector('.form-message--error');
+  if (successMessage) successMessage.hidden = true;
+  if (errorMessage) errorMessage.hidden = true;
   orderDialog.showModal();
 }
 
@@ -1291,7 +1343,16 @@ function clearCart() {
 const tf = (key, vars) => Object.keys(vars || {}).reduce(
   (text, name) => text.split('{' + name + '}').join(vars[name]), t(key));
 
+function renderCartCount() {
+  const count = cartEntries().reduce((sum, item) => sum + item.qty, 0);
+  document.querySelectorAll('[data-cart-count]').forEach((badge) => {
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  });
+}
+
 function renderCart() {
+  renderCartCount();
   const list = document.getElementById('calc-list');
   if (!list) return;
 
@@ -1423,6 +1484,14 @@ if (promoForm) {
   });
 }
 
+const cartCheckoutButton = document.getElementById('cart-checkout');
+if (cartCheckoutButton) {
+  cartCheckoutButton.addEventListener('click', () => {
+    if (!cartEntries().length) return;
+    openOrderDialog(null, 'cart');
+  });
+}
+
 const cartClearButton = document.getElementById('cart-clear');
 if (cartClearButton) {
   cartClearButton.addEventListener('click', clearCart);
@@ -1463,7 +1532,7 @@ function renderAccount() {
         '<p class="order-card__num">' + order.num + '</p>' +
         '<p class="order-card__date">' + new Date(order.created).toLocaleString(isEn() ? 'en-GB' : 'ru-RU') + '</p>' +
         '</div>' +
-        '<h3 class="order-card__title">' + (product ? productName(product) : order.productName) + '</h3>' +
+        '<h3 class="order-card__title">' + (order.items ? order.productName : (product ? productName(product) : order.productName)) + '</h3>' +
         '<ol class="order-steps">' + steps + '</ol>' +
         '<p class="order-card__status">' + stages[stage] + (stage < 3 ? ' <span class="order-card__demo">' +
         (isEn() ? '(demo statuses update over time)' : '(демо: статусы обновляются со временем)') + '</span>' : '') + '</p>' +
@@ -1486,11 +1555,12 @@ function renderAccount() {
     tableBody.innerHTML = orders.map((order) => {
       const product = getProduct(order.productId);
       const stage = orderStage(order);
-      const price = product ? product.price.toLocaleString(en ? 'en-GB' : 'ru-RU') + ' ₽' : '—';
+      const amount = typeof order.total === 'number' ? order.total : (product ? product.price : null);
+      const price = amount === null ? '—' : amount.toLocaleString(en ? 'en-GB' : 'ru-RU') + ' ₽';
       const cells = [
         '<th scope="row" data-label="' + labels[0] + '">' + esc(order.num) + '</th>',
         '<td data-label="' + labels[1] + '">' + new Date(order.created).toLocaleDateString(en ? 'en-GB' : 'ru-RU') + '</td>',
-        '<td data-label="' + labels[2] + '">' + esc(product ? productName(product) : order.productName) + '</td>',
+        '<td data-label="' + labels[2] + '">' + esc(order.items ? order.productName : (product ? productName(product) : order.productName)) + '</td>',
         '<td data-label="' + labels[3] + '">' + esc(deliveryNames[order.delivery] || order.delivery || '—') + '</td>',
         '<td class="orders-table__num" data-label="' + labels[4] + '">' + price + '</td>',
         '<td data-label="' + labels[5] + '"><span class="orders-table__status' + (stage === 3 ? ' orders-table__status--done' : '') + '">' +
@@ -1590,10 +1660,34 @@ document.querySelectorAll('form[data-validate]').forEach((form) => {
       const orders = readOrders();
       const name = document.getElementById('order-name').value.trim();
       const phone = document.getElementById('order-phone').value.trim();
+      let orderProductId = Number(orderProductInput.value);
+      let orderTitle = orderProductInput.options[orderProductInput.selectedIndex].text;
+      let orderTotal = null;
+      let orderItems = null;
+      let orderPromo = null;
+
+      if (orderMode === 'cart') {
+        const cart = cartTotals();
+        if (!cart.entries.length) return;
+        orderItems = cart.entries.map((entry) => ({
+          productId: entry.productId,
+          qty: entry.qty,
+          name: productName(getProduct(entry.productId))
+        }));
+        orderProductId = orderItems[0].productId;
+        orderTitle = orderItems[0].name +
+          (orderItems.length > 1 ? ' ' + tf('calc.moreItems', { count: orderItems.length - 1 }) : '');
+        orderTotal = cart.total;
+        orderPromo = cart.promoActive ? cart.promo : null;
+      }
+
       orders.push({
         num: 'ZM-' + Date.now().toString(36).toUpperCase(),
-        productId: Number(orderProductInput.value),
-        productName: orderProductInput.options[orderProductInput.selectedIndex].text,
+        productId: orderProductId,
+        productName: orderTitle,
+        items: orderItems,
+        total: orderTotal,
+        promo: orderPromo,
         name,
         phone,
         email: document.getElementById('order-email').value.trim(),
@@ -1603,6 +1697,12 @@ document.querySelectorAll('form[data-validate]').forEach((form) => {
       });
       saveOrders(orders);
       localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, phone }));
+
+      if (orderMode === 'cart') {
+        orderMode = 'product';
+        setOrderMode('product');
+        clearCart();
+      }
     }
 
     form.reset();

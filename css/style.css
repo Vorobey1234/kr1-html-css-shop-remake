@@ -3475,3 +3475,51 @@ button {
     flex-basis: 100%;
   }
 }
+
+/* Кнопка корзины в шапке */
+.cart-link {
+  position: relative;
+}
+
+.cart-link__count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent-btn);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Скрытие блоков, у которых display задан классом */
+.calc [hidden] {
+  display: none !important;
+}
+
+/* Кнопка оформления заявки в калькуляторе */
+.calc__actions {
+  margin-top: 16px;
+}
+
+.calc__actions .button {
+  width: 100%;
+}
+
+/* Сводка корзины в диалоге заказа */
+.order-dialog__cart {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
