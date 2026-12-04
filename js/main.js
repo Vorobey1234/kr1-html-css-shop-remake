@@ -627,6 +627,52 @@ Object.assign(I18N.en, {
   'home.reviews.button': 'All reviews'
 });
 
+// ---- Корзина, калькулятор и промокоды ----
+Object.assign(I18N.ru, {
+  'product.cart': 'В корзину',
+  'cart.added': 'Добавлено в корзину',
+  'cart.toAccount': 'В кабинет',
+  'calc.title': 'Калькулятор заказа',
+  'calc.empty': 'Корзина пуста. Добавьте товары из каталога кнопкой «В корзину» — здесь посчитаем сумму и применим промокод.',
+  'calc.clear': 'Очистить',
+  'calc.promoLabel': 'Промокод',
+  'calc.promoPlaceholder': 'Промокод',
+  'calc.promoApply': 'Применить',
+  'calc.promoEmpty': 'Введите промокод.',
+  'calc.promoUnknown': 'Такого промокода нет.',
+  'calc.promoMin': 'Промокод {code} действует для заказа от {sum}.',
+  'calc.promoApplied': 'Промокод {code} применён: скидка {percent}%.',
+  'calc.promoInactive': 'Промокод {code} не действует: сумма заказа меньше {sum}.',
+  'calc.promo': 'Промокод',
+  'calc.subtotal': 'Товары',
+  'calc.total': 'Итого',
+  'calc.qtyDec': 'Уменьшить количество',
+  'calc.qtyInc': 'Увеличить количество',
+  'calc.remove': 'Удалить товар'
+});
+Object.assign(I18N.en, {
+  'product.cart': 'Add to cart',
+  'cart.added': 'Added to cart',
+  'cart.toAccount': 'Open account',
+  'calc.title': 'Order calculator',
+  'calc.empty': 'Your cart is empty. Add items from the catalog with the "Add to cart" button — we will total them up and apply a promo code here.',
+  'calc.clear': 'Clear',
+  'calc.promoLabel': 'Promo code',
+  'calc.promoPlaceholder': 'Promo code',
+  'calc.promoApply': 'Apply',
+  'calc.promoEmpty': 'Enter a promo code.',
+  'calc.promoUnknown': 'No such promo code.',
+  'calc.promoMin': 'Promo code {code} works for orders from {sum}.',
+  'calc.promoApplied': 'Promo code {code} applied: {percent}% off.',
+  'calc.promoInactive': 'Promo code {code} is not active: the order total is below {sum}.',
+  'calc.promo': 'Promo code',
+  'calc.subtotal': 'Items',
+  'calc.total': 'Total',
+  'calc.qtyDec': 'Decrease quantity',
+  'calc.qtyInc': 'Increase quantity',
+  'calc.remove': 'Remove item'
+});
+
 const SPEC_KEYS_EN = {
   'Сокет': 'Socket', 'Ядра / потоки': 'Cores / threads', 'Частота': 'Clock', 'TDP': 'TDP',
   'Кэш 3D V-Cache': '3D V-Cache', 'Архитектура': 'Architecture', 'Видеопамять': 'VRAM',
@@ -814,6 +860,9 @@ function renderBadge(product) {
   return '<span class="badge-tag ' + badge.mod + '">' + badge.label[LANG.value] + '</span>';
 }
 
+const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>';
+
 function renderCard(product) {
   const specs = Object.values(product.specs).slice(0, 2)
     .map((value) => '<span class="product-card__spec">' + translateValue(value) + '</span>').join('');
@@ -846,6 +895,7 @@ function renderCard(product) {
     '<div class="product-card__actions">' +
     '<a class="button button--sm" href="product.html?id=' + product.id + '">' + t('product.more') + '</a>' +
     '<button class="button button--sm button--primary" type="button" data-product="' + product.id + '">' + t('product.order') + '</button>' +
+    '<button class="button button--sm button--cart" type="button" data-add-to-cart="' + product.id + '" aria-label="' + t('product.cart') + '" title="' + t('product.cart') + '">' + CART_ICON + '</button>' +
     '</div>' +
     '</div>' +
     '</article>'
@@ -1068,6 +1118,9 @@ function renderProductPage(product) {
 
   const orderButton = document.getElementById('product-order-button');
   if (orderButton) orderButton.dataset.product = String(product.id);
+
+  const cartButton = document.getElementById('product-cart-button');
+  if (cartButton) cartButton.dataset.addToCart = String(product.id);
 }
 
 if (productPage) {
@@ -1154,6 +1207,225 @@ function orderStage(order) {
   if (minutes < 5) return 1;
   if (minutes < 15) return 2;
   return 3;
+}
+
+// ===================== Корзина и калькулятор =====================
+
+const CART_KEY = 'zm_cart';
+const PROMO_KEY = 'zm_promo';
+
+// Промокоды: процент скидки и минимальная сумма заказа
+const PROMO_CODES = {
+  ZHELEZO10: { percent: 10, minTotal: 0 },
+  BLACKWELL5: { percent: 5, minTotal: 30000 },
+  MARKET20: { percent: 20, minTotal: 150000 }
+};
+
+function readCart() {
+  try {
+    const items = JSON.parse(localStorage.getItem(CART_KEY));
+    return Array.isArray(items) ? items : [];
+  } catch (e) { return []; }
+}
+
+function saveCart(items) {
+  localStorage.setItem(CART_KEY, JSON.stringify(items));
+}
+
+function readPromo() { return localStorage.getItem(PROMO_KEY) || ''; }
+
+function savePromo(code) {
+  if (code) localStorage.setItem(PROMO_KEY, code);
+  else localStorage.removeItem(PROMO_KEY);
+}
+
+// Скидка: процент ограничен 0..100, сумма скидки округляется до рубля
+function calculateDiscount(price, percent) {
+  const base = Math.max(Number(price) || 0, 0);
+  const safePercent = Math.min(Math.max(Number(percent) || 0, 0), 100);
+  const saved = Math.round(base * safePercent / 100);
+  return { percent: safePercent, saved, final: base - saved };
+}
+
+function cartEntries() {
+  return readCart()
+    .map((item) => ({ productId: Number(item.productId), qty: Math.max(1, Number(item.qty) || 1) }))
+    .filter((item) => PRODUCTS.some((product) => product.id === item.productId));
+}
+
+function cartTotals() {
+  const entries = cartEntries();
+  const subtotal = entries.reduce((sum, item) => sum + getProduct(item.productId).price * item.qty, 0);
+  const promo = readPromo();
+  const rule = PROMO_CODES[promo];
+  const promoActive = Boolean(rule) && subtotal > 0 && subtotal >= rule.minTotal;
+  const discounted = promoActive ? calculateDiscount(subtotal, rule.percent) : { saved: 0, final: subtotal };
+  return { entries, subtotal, saved: discounted.saved, total: discounted.final, promo, rule, promoActive };
+}
+
+function addToCart(productId) {
+  const items = cartEntries();
+  const existing = items.find((item) => item.productId === Number(productId));
+  if (existing) existing.qty += 1;
+  else items.push({ productId: Number(productId), qty: 1 });
+  saveCart(items);
+  renderCart();
+}
+
+function setCartQty(productId, qty) {
+  const items = cartEntries()
+    .map((item) => (item.productId === Number(productId) ? { productId: item.productId, qty } : item))
+    .filter((item) => item.qty > 0);
+  saveCart(items);
+  renderCart();
+}
+
+function clearCart() {
+  saveCart([]);
+  savePromo('');
+  const message = document.getElementById('promo-message');
+  if (message) message.textContent = '';
+  renderCart();
+}
+
+const tf = (key, vars) => Object.keys(vars || {}).reduce(
+  (text, name) => text.split('{' + name + '}').join(vars[name]), t(key));
+
+function renderCart() {
+  const list = document.getElementById('calc-list');
+  if (!list) return;
+
+  const totals = cartTotals();
+  const empty = document.getElementById('calc-empty');
+  const body = document.getElementById('calc-body');
+  const clearButton = document.getElementById('cart-clear');
+  if (empty) empty.hidden = totals.entries.length > 0;
+  if (body) body.hidden = totals.entries.length === 0;
+  if (clearButton) clearButton.hidden = totals.entries.length === 0;
+
+  list.innerHTML = totals.entries.map((item) => {
+    const product = getProduct(item.productId);
+    return '<li class="calc__item">' +
+      '<div class="calc__item-main">' +
+      '<a class="calc__item-name" href="product.html?id=' + product.id + '">' + productName(product) + '</a>' +
+      '<span class="calc__item-meta">' + formatPrice(product.price) + ' × ' + item.qty + '</span>' +
+      '</div>' +
+      '<div class="calc__item-controls">' +
+      '<div class="calc__qty">' +
+      '<button class="calc__qty-btn" type="button" data-cart-dec="' + product.id + '" aria-label="' + t('calc.qtyDec') + '">−</button>' +
+      '<span class="calc__qty-value">' + item.qty + '</span>' +
+      '<button class="calc__qty-btn" type="button" data-cart-inc="' + product.id + '" aria-label="' + t('calc.qtyInc') + '">+</button>' +
+      '</div>' +
+      '<span class="calc__item-price">' + formatPrice(product.price * item.qty) + '</span>' +
+      '<button class="calc__remove" type="button" data-cart-remove="' + product.id + '" aria-label="' + t('calc.remove') + '">×</button>' +
+      '</div>' +
+      '</li>';
+  }).join('');
+
+  const subtotalElement = document.getElementById('calc-subtotal');
+  if (subtotalElement) subtotalElement.textContent = formatPrice(totals.subtotal);
+
+  const promoLine = document.getElementById('calc-promo-line');
+  if (promoLine) promoLine.hidden = !totals.promoActive;
+  const promoCode = document.getElementById('calc-promo-code');
+  if (promoCode) promoCode.textContent = totals.promo;
+  const savedElement = document.getElementById('calc-saved');
+  if (savedElement) savedElement.textContent = '−' + formatPrice(totals.saved);
+
+  const totalElement = document.getElementById('calc-total');
+  if (totalElement) totalElement.textContent = formatPrice(totals.total);
+
+  const message = document.getElementById('promo-message');
+  if (message && totals.promo && !totals.promoActive) {
+    message.textContent = totals.rule
+      ? tf('calc.promoInactive', { code: totals.promo, sum: formatPrice(totals.rule.minTotal) })
+      : t('calc.promoUnknown');
+  }
+}
+
+function showCartToast(product) {
+  let toast = document.getElementById('cart-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'cart-toast';
+    toast.className = 'cart-toast';
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = '<span>' + t('cart.added') + ': <strong>' + productName(product) + '</strong></span>' +
+    '<a class="cart-toast__link" href="account.html#cart-calculator">' + t('cart.toAccount') + '</a>';
+  toast.classList.add('cart-toast--visible');
+  window.clearTimeout(showCartToast.timer);
+  showCartToast.timer = window.setTimeout(() => toast.classList.remove('cart-toast--visible'), 2800);
+}
+
+document.addEventListener('click', (event) => {
+  const addButton = event.target.closest('[data-add-to-cart]');
+  if (addButton) {
+    const productId = Number(addButton.dataset.addToCart);
+    addToCart(productId);
+    showCartToast(getProduct(productId));
+    return;
+  }
+  const increase = event.target.closest('[data-cart-inc]');
+  if (increase) {
+    const id = Number(increase.dataset.cartInc);
+    const item = cartEntries().find((entry) => entry.productId === id);
+    setCartQty(id, (item ? item.qty : 0) + 1);
+    return;
+  }
+  const decrease = event.target.closest('[data-cart-dec]');
+  if (decrease) {
+    const id = Number(decrease.dataset.cartDec);
+    const item = cartEntries().find((entry) => entry.productId === id);
+    setCartQty(id, (item ? item.qty : 0) - 1);
+    return;
+  }
+  const remove = event.target.closest('[data-cart-remove]');
+  if (remove) {
+    setCartQty(Number(remove.dataset.cartRemove), 0);
+    return;
+  }
+  if (event.target.closest('[data-promo-remove]')) {
+    savePromo('');
+    const message = document.getElementById('promo-message');
+    if (message) message.textContent = '';
+    renderCart();
+  }
+});
+
+const promoForm = document.getElementById('promo-form');
+if (promoForm) {
+  promoForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = document.getElementById('promo-input');
+    const message = document.getElementById('promo-message');
+    if (!input || !message) return;
+    const code = input.value.trim().toUpperCase();
+    const subtotal = cartTotals().subtotal;
+    if (!code) {
+      message.textContent = t('calc.promoEmpty');
+      return;
+    }
+    const rule = PROMO_CODES[code];
+    if (!rule) {
+      message.textContent = t('calc.promoUnknown');
+      return;
+    }
+    if (subtotal < rule.minTotal) {
+      message.textContent = tf('calc.promoMin', { code, sum: formatPrice(rule.minTotal) });
+      return;
+    }
+    savePromo(code);
+    input.value = '';
+    renderCart();
+    message.textContent = tf('calc.promoApplied', { code, percent: rule.percent });
+  });
+}
+
+const cartClearButton = document.getElementById('cart-clear');
+if (cartClearButton) {
+  cartClearButton.addEventListener('click', clearCart);
 }
 
 function renderAccount() {
@@ -1251,6 +1523,7 @@ if (logoutButton) {
 }
 
 renderAccount();
+renderCart();
 
 // ===================== Маска телефона =====================
 
@@ -1383,6 +1656,7 @@ function rerenderDynamic() {
   observeRevealCards();
   const filtersTitle = document.querySelector('#filters-form .filters__title');
   renderAccount();
+  renderCart();
   renderHeroPrice();
 }
 

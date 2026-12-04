@@ -3198,3 +3198,280 @@ button {
     text-align: left;
   }
 }
+
+/* ---------- Калькулятор корзины в кабинете ---------- */
+
+.calc {
+  margin-top: 24px;
+  padding: 22px;
+  background: var(--surface);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+
+.calc__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.calc__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.calc__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.calc__list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.calc__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.calc__item-main {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.calc__item-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.calc__item-name:hover {
+  color: var(--accent-text);
+}
+
+.calc__item-meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.calc__item-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.calc__qty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calc__qty-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.calc__qty-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.calc__qty-value {
+  min-width: 18px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.calc__item-price {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.calc__remove {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.calc__remove:hover {
+  color: var(--danger);
+}
+
+.calc__promo {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.calc__promo-input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.calc__message {
+  min-height: 18px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.calc__totals {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.calc__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.calc__line dt,
+.calc__line dd {
+  margin: 0;
+}
+
+.calc__line dd {
+  font-family: var(--font-mono);
+}
+
+.calc__line--promo {
+  color: var(--success-text);
+}
+
+.calc__line--total {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.calc__promo-code {
+  font-family: var(--font-mono);
+}
+
+.calc__promo-remove {
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.calc__promo-remove:hover {
+  color: var(--danger);
+}
+
+/* Кнопка «В корзину» в карточке товара */
+.product-card__actions {
+  gap: 8px;
+}
+
+.product-card__actions .button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.product-card__actions .button--cart {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+}
+
+.button--cart svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+/* Уведомление о добавлении в корзину */
+.cart-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(430px, calc(100vw - 32px));
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.cart-toast--visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.cart-toast__link {
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .calc {
+    padding: 16px;
+  }
+
+  .calc__item-main {
+    flex-basis: 100%;
+  }
+}
