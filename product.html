@@ -44,6 +44,10 @@
       </ul>
     </nav>
     <div class="site-header__actions">
+      <a class="icon-button cart-link fav-link" id="fav-link" href="catalog.html?fav=1" aria-label="Избранное" data-i18n-aria-label="fav.title" title="Избранное">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>
+        <span class="cart-link__count" data-fav-count hidden>0</span>
+      </a>
       <a class="icon-button cart-link" id="cart-link" href="account.html#cart-calculator" aria-label="Корзина" data-i18n-aria-label="cart.title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>
         <span class="cart-link__count" data-cart-count hidden>0</span>
@@ -101,6 +105,7 @@
         <div class="product-page__actions">
           <button class="button button--primary button--lg" type="button" data-product id="product-order-button" data-i18n="product.order">Заказать</button>
           <button class="button button--lg button--cart" type="button" id="product-cart-button" data-i18n="product.cart">В корзину</button>
+          <button class="button button--lg fav-button" type="button" id="product-fav-button" data-fav-toggle aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span class="fav-button__label">В избранное</span></button>
           <a class="button button--lg" href="catalog.html" data-i18n="product.back">Вернуться в каталог</a>
         </div>
 
@@ -124,6 +129,18 @@
       <p class="section__note" data-i18n="similar.note">Подберём совместимые комплектующие — просто оставьте заявку.</p>
     </div>
     <div class="product-grid" id="similar-grid"></div>
+  </div>
+</section>
+
+<section class="section" id="recent-section" hidden>
+  <div class="container">
+    <div class="section__head">
+      <div>
+        <p class="section__eyebrow" data-i18n="recent.eyebrow">История</p>
+        <h2 class="section__title" data-i18n="recent.title">Недавно просмотренные</h2>
+      </div>
+    </div>
+    <div class="product-grid" id="recent-grid"></div>
   </div>
 </section>
 

@@ -3523,3 +3523,19 @@ button {
   font-size: 13px;
   color: var(--ink-soft);
 }
+
+/* ---------- Избранное ---------- */
+.product-card__image { position: relative; }
+.fav-toggle {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; border: 1px solid var(--line, rgba(0,0,0,.12));
+  border-radius: 50%; background: var(--surface, #fff); color: var(--ink-soft, #666);
+  cursor: pointer; transition: transform .15s, color .15s;
+}
+.fav-toggle svg, .fav-button svg, .fav-link svg { width: 18px; height: 18px; }
+.fav-toggle:hover { transform: scale(1.08); color: var(--accent-btn); }
+.fav-toggle:focus-visible, .fav-button:focus-visible { outline: 2px solid var(--accent-btn); outline-offset: 2px; }
+.fav-toggle--active, .fav-button--active { color: var(--accent-btn); }
+.fav-toggle--active svg, .fav-button--active svg { fill: currentColor; }
+.fav-button { display: inline-flex; align-items: center; gap: 8px; }

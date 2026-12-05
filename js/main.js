@@ -627,6 +627,18 @@ Object.assign(I18N.en, {
   'home.reviews.button': 'All reviews'
 });
 
+// ---- Избранное и недавно просмотренные ----
+Object.assign(I18N.ru, {
+  'fav.title': 'Избранное', 'fav.only': 'Только избранное',
+  'fav.add': 'В избранное', 'fav.remove': 'В избранном',
+  'recent.eyebrow': 'История', 'recent.title': 'Недавно просмотренные'
+});
+Object.assign(I18N.en, {
+  'fav.title': 'Favorites', 'fav.only': 'Favorites only',
+  'fav.add': 'Add to favorites', 'fav.remove': 'In favorites',
+  'recent.eyebrow': 'History', 'recent.title': 'Recently viewed'
+});
+
 // ---- Корзина, калькулятор и промокоды ----
 Object.assign(I18N.ru, {
   'product.cart': 'В корзину',
@@ -874,6 +886,60 @@ function renderBadge(product) {
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>';
 
+// ===================== Избранное =====================
+const FAV_KEY = 'zm_favorites';
+const HEART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+
+function readFavorites() {
+  try {
+    const list = JSON.parse(localStorage.getItem(FAV_KEY));
+    return Array.isArray(list) ? list.map(Number).filter((id) => PRODUCTS.some((p) => p.id === id)) : [];
+  } catch (e) { return []; }
+}
+const isFavorite = (id) => readFavorites().includes(Number(id));
+
+function toggleFavorite(id) {
+  const list = readFavorites();
+  const next = list.includes(Number(id)) ? list.filter((x) => x !== Number(id)) : list.concat(Number(id));
+  localStorage.setItem(FAV_KEY, JSON.stringify(next));
+  syncFavoritesUi();
+}
+
+function renderFavButton(id) {
+  const active = isFavorite(id);
+  const label = t(active ? 'fav.remove' : 'fav.add');
+  return '<button class="fav-toggle' + (active ? ' fav-toggle--active' : '') + '" type="button" data-fav-toggle="' + id +
+    '" aria-pressed="' + active + '" aria-label="' + label + '" title="' + label + '">' + HEART_ICON + '</button>';
+}
+
+function syncFavoritesUi() {
+  const count = readFavorites().length;
+  document.querySelectorAll('[data-fav-count]').forEach((badge) => {
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  });
+  document.querySelectorAll('[data-fav-toggle]').forEach((button) => {
+    const id = button.dataset.favToggle;
+    if (!id) return;
+    const active = isFavorite(id);
+    button.classList.toggle('fav-toggle--active', active);
+    button.classList.toggle('fav-button--active', active);
+    button.setAttribute('aria-pressed', String(active));
+    const label = t(active ? 'fav.remove' : 'fav.add');
+    const text = button.querySelector('.fav-button__label');
+    if (text) text.textContent = label;
+    else { button.setAttribute('aria-label', label); button.setAttribute('title', label); }
+  });
+  if (typeof applyCatalogView === 'function' && document.getElementById('filter-favorites')) applyCatalogView();
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-fav-toggle]');
+  if (!button || !button.dataset.favToggle) return;
+  event.preventDefault();
+  toggleFavorite(button.dataset.favToggle);
+});
+
 function renderCard(product) {
   const specs = Object.values(product.specs).slice(0, 2)
     .map((value) => '<span class="product-card__spec">' + translateValue(value) + '</span>').join('');
@@ -887,6 +953,7 @@ function renderCard(product) {
     '<article class="product-card" data-category="' + product.category + '" data-price="' + product.price + '" data-rating="' + product.rating + '" data-votes="' + product.votes + '">' +
     '<div class="product-card__image">' +
     '<div class="product-card__badges">' + renderBadge(product) + '</div>' +
+    renderFavButton(product.id) +
     (product.image
       ? '<img class="product-card__photo" src="' + product.image + '" srcset="' + imageSrcset(product.image) +
         '" sizes="(max-width: 720px) 45vw, (max-width: 1024px) 30vw, 240px" width="1000" height="750"' +
@@ -967,6 +1034,9 @@ function applyCatalogView() {
   const priceInput = filtersForm ? filtersForm.querySelector('input[name="price"]:checked') : null;
   const priceFn = PRICE_FILTERS[priceInput ? priceInput.value : 'any'];
   const query = catalogState.search.trim().toLowerCase();
+  const favInput = document.getElementById('filter-favorites');
+  const favOnly = Boolean(favInput && favInput.checked);
+  const favIds = readFavorites();
 
   // Значения характеристик подключаем только если по названию, бренду и
   // категории ничего не нашлось: иначе запрос «amd» находил память Kingston и
@@ -992,7 +1062,8 @@ function applyCatalogView() {
     if (query && product) {
       searchOk = searchHaystack(product, searchWithSpecs).includes(query);
     }
-    const visibleNow = categoryOk && priceOk && searchOk;
+    const favOk = !favOnly || favIds.includes(Number(card.dataset.productId));
+    const visibleNow = categoryOk && priceOk && searchOk && favOk;
     card.classList.toggle('product-card--hidden', !visibleNow);
     if (!visibleNow) card.style.display = 'none';
     if (visibleNow) visible += 1;
@@ -1070,6 +1141,10 @@ if (filtersForm && catalogGrid) {
     const input = filtersForm.querySelector('input[value="' + requested + '"]');
     if (input) input.checked = true;
   }
+  if (new URLSearchParams(window.location.search).get('fav') === '1') {
+    const favInput = document.getElementById('filter-favorites');
+    if (favInput) favInput.checked = true;
+  }
   filtersForm.addEventListener('change', applyCatalogView);
   const resetButton = filtersForm.querySelector('[type="reset"]');
   if (resetButton) {
@@ -1145,6 +1220,36 @@ function renderProductPage(product) {
 
   const cartButton = document.getElementById('product-cart-button');
   if (cartButton) cartButton.dataset.addToCart = String(product.id);
+
+  const favButton = document.getElementById('product-fav-button');
+  if (favButton) favButton.dataset.favToggle = String(product.id);
+  syncFavoritesUi();
+  renderRecent(product.id);
+}
+
+// ===================== Недавно просмотренные =====================
+const RECENT_KEY = 'zm_recent';
+const RECENT_LIMIT = 4;
+
+function readRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY));
+    return Array.isArray(list) ? list.map(Number).filter((id) => PRODUCTS.some((p) => p.id === id)) : [];
+  } catch (e) { return []; }
+}
+
+function rememberViewed(id) {
+  const list = [Number(id)].concat(readRecent().filter((x) => x !== Number(id))).slice(0, RECENT_LIMIT + 1);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+}
+
+function renderRecent(currentId) {
+  const section = document.getElementById('recent-section');
+  const grid = document.getElementById('recent-grid');
+  if (!section || !grid) return;
+  const items = readRecent().filter((id) => id !== Number(currentId)).slice(0, RECENT_LIMIT).map(getProduct);
+  section.hidden = items.length === 0;
+  renderCards(grid, items);
 }
 
 if (productPage) {
@@ -1152,6 +1257,7 @@ if (productPage) {
   const product = getProduct(requestedId);
   productPage.dataset.category = product.category;
   renderProductPage(product);
+  rememberViewed(product.id);
 }
 
 // ===================== Диалог заказа =====================
@@ -1268,9 +1374,9 @@ const PROMO_KEY = 'zm_promo';
 
 // Промокоды: процент скидки и минимальная сумма заказа
 const PROMO_CODES = {
-  ZHELEZO10: { percent: 10, minTotal: 0 },
-  BLACKWELL5: { percent: 5, minTotal: 30000 },
-  MARKET20: { percent: 20, minTotal: 150000 }
+  RELIC10: { percent: 10, minTotal: 0 },
+  ELDEN5: { percent: 5, minTotal: 0 },
+  VAULT15: { percent: 15, minTotal: 150000 }
 };
 
 function readCart() {
@@ -1758,6 +1864,7 @@ function rerenderDynamic() {
   renderAccount();
   renderCart();
   renderHeroPrice();
+  syncFavoritesUi();
 }
 
 // ===================== Тема =====================
@@ -1935,3 +2042,5 @@ if (statValues.length && 'IntersectionObserver' in window
 
 applyI18n();
 renderHeroPrice();
+
+syncFavoritesUi();
