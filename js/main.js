@@ -1865,6 +1865,7 @@ function rerenderDynamic() {
   renderCart();
   renderHeroPrice();
   syncFavoritesUi();
+  if (catalogGrid) renderRecent(null);
 }
 
 // ===================== Тема =====================
@@ -2044,3 +2045,4 @@ applyI18n();
 renderHeroPrice();
 
 syncFavoritesUi();
+if (catalogGrid) { renderRecent(null); observeRevealCards(); }
